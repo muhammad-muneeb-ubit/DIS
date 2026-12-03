@@ -1,0 +1,17 @@
+fastapi
+uvicorn[standard]
+python-multipart
+pydantic
+pydantic-settings
+pymongo
+python-dotenv
+
+google-genai
+
+boto3
+
+pymupdf
+python-docx
+openpyxl
+pandas
+pillow
