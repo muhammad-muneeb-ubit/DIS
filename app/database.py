@@ -71,6 +71,7 @@ def update_document_status(document_id: str , status: str, error_message: str = 
 
     return result.matched_count > 0
 
+
 def update_document_classification(
     document_id: str,
     classification: dict
@@ -82,7 +83,8 @@ def update_document_classification(
             "$set": {
                 "documentCategory": classification["documentCategory"],
                 "classificationConfidence": classification["confidence"],
-                "classificationReason": classification["reason"]
+                "classificationReason": classification["reason"],
+                "aiOutput": classification["aiOutput"]
             }
         }
     )

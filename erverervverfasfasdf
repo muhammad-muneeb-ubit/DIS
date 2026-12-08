@@ -1,0 +1,186 @@
+[1mdiff --git a/.gitignore b/.gitignore[m
+[1mnew file mode 100644[m
+[1mindex 0000000..5a60b5a[m
+[1m--- /dev/null[m
+[1m+++ b/.gitignore[m
+[36m@@ -0,0 +1,17 @@[m
+[32m+[m[32m# Environment variables[m
+[32m+[m[32m.env[m
+[32m+[m[32m.env.*[m
+[32m+[m
+[32m+[m[32m# Virtual environment[m
+[32m+[m[32m.venv/[m
+[32m+[m[32mvenv/[m
+[32m+[m
+[32m+[m[32m# Python cache[m
+[32m+[m[32m__pycache__/[m
+[32m+[m[32m*.py[cod][m
+[32m+[m
+[32m+[m[32m# Uploads and generated files[m
+[32m+[m[32muploads/[m
+[32m+[m
+[32m+[m[32m# Testing[m
+[32m+[m[32m.pytest_cache/[m
+\ No newline at end of file[m
+[1mdiff --git a/app/config.py b/app/config.py[m
+[1mnew file mode 100644[m
+[1mindex 0000000..410a04f[m
+[1m--- /dev/null[m
+[1m+++ b/app/config.py[m
+[36m@@ -0,0 +1,27 @@[m
+[32m+[m[32mfrom pydantic_settings import BaseSettings, SettingsConfigDict[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclass Settings(BaseSettings):[m
+[32m+[m[32m    app_name: str = "Document Intelligence System"[m
+[32m+[m[32m    debug: bool = True[m
+[32m+[m
+[32m+[m[32m    mongodb_uri: str[m
+[32m+[m[32m    database_name: str = "document_intelligence"[m
+[32m+[m
+[32m+[m[32m    r2_account_id: str[m
+[32m+[m[32m    r2_access_key_id: str[m
+[32m+[m[32m    r2_secret_access_key: str[m
+[32m+[m[32m    r2_bucket_name: str[m
+[32m+[m[32m    r2_endpoint_url: str[m
+[32m+[m
+[32m+[m[32m    gemini_api_key: str[m
+[32m+[m[32m    gemini_model: str = "gemini-2.5-flash"[m
+[32m+[m
+[32m+[m[32m    model_config = SettingsConfigDict([m
+[32m+[m[32m        env_file=".env",[m
+[32m+[m[32m        env_file_encoding="utf-8",[m
+[32m+[m[32m        extra="ignore"[m
+[32m+[m[32m    )[m
+[32m+[m
+[32m+[m
+[32m+[m[32msettings = Settings()[m
+\ No newline at end of file[m
+[1mdiff --git a/app/database.py b/app/database.py[m
+[1mnew file mode 100644[m
+[1mindex 0000000..b88c916[m
+[1m--- /dev/null[m
+[1m+++ b/app/database.py[m
+[36m@@ -0,0 +1,28 @@[m
+[32m+[m[32mfrom pymongo import MongoClient[m
+[32m+[m[32mfrom pymongo.database import Database[m
+[32m+[m
+[32m+[m[32mfrom app.config import settings[m
+[32m+[m
+[32m+[m
+[32m+[m[32mclient = MongoClient([m
+[32m+[m[32m    settings.mongodb_uri,[m
+[32m+[m[32m    serverSelectionTimeoutMS=5000[m
+[32m+[m[32m)[m
+[32m+[m
+[32m+[m[32mdb: Database = client[settings.database_name][m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef test_mongodb_connection():[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        client.admin.command("ping")[m
+[32m+[m[32m        print("MongoDB Atlas connection successful!")[m
+[32m+[m[32m        print(f"Database: {settings.database_name}")[m
+[32m+[m[32m        return True[m
+[32m+[m
+[32m+[m[32m    except Exception as error:[m
+[32m+[m[32m        print(f"MongoDB connection failed: {error}")[m
+[32m+[m[32m        return False[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef close_mongodb_connection():[m
+[32m+[m[32m    client.close()[m
+\ No newline at end of file[m
+[1mdiff --git a/app/main.py b/app/main.py[m
+[1mnew file mode 100644[m
+[1mindex 0000000..c7e1fce[m
+[1m--- /dev/null[m
+[1m+++ b/app/main.py[m
+[36m@@ -0,0 +1,22 @@[m
+[32m+[m[32mfrom fastapi import FastAPI[m
+[32m+[m
+[32m+[m[32mfrom app.config import settings[m
+[32m+[m
+[32m+[m[32mapp = FastAPI([m
+[32m+[m[32m    title=settings.app_name,[m
+[32m+[m[32m    debug=settings.debug[m
+[32m+[m[32m)[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@app.get("/")[m
+[32m+[m[32mdef root():[m
+[32m+[m[32m    return {[m
+[32m+[m[32m        "message": "Document Intelligence System API is running"[m
+[32m+[m[32m    }[m
+[32m+[m
+[32m+[m
+[32m+[m[32m@app.get("/health")[m
+[32m+[m[32mdef health():[m
+[32m+[m[32m    return {[m
+[32m+[m[32m        "status": "healthy"[m
+[32m+[m[32m    }[m
+\ No newline at end of file[m
+[1mdiff --git a/app/services/storage_service.py b/app/services/storage_service.py[m
+[1mnew file mode 100644[m
+[1mindex 0000000..a127372[m
+[1m--- /dev/null[m
+[1m+++ b/app/services/storage_service.py[m
+[36m@@ -0,0 +1,33 @@[m
+[32m+[m[32mimport boto3[m
+[32m+[m[32mfrom botocore.exceptions import ClientError[m
+[32m+[m
+[32m+[m[32mfrom app.config import settings[m
+[32m+[m
+[32m+[m
+[32m+[m[32mr2_client = boto3.client([m
+[32m+[m[32m    "s3",[m
+[32m+[m[32m    endpoint_url=settings.r2_endpoint_url,[m
+[32m+[m[32m    aws_access_key_id=settings.r2_access_key_id,[m
+[32m+[m[32m    aws_secret_access_key=settings.r2_secret_access_key,[m
+[32m+[m[32m    region_name="auto"[m
+[32m+[m[32m)[m
+[32m+[m
+[32m+[m
+[32m+[m[32mdef test_r2_connection():[m
+[32m+[m[32m    try:[m
+[32m+[m[32m        response = r2_client.head_bucket([m
+[32m+[m[32m            Bucket=settings.r2_bucket_name[m
+[32m+[m[32m        )[m
+[32m+[m
+[32m+[m[32m        print("Cloudflare R2 connection successful!")[m
+[32m+[m[32m        print(f"Bucket: {settings.r2_bucket_name}")[m
+[32m+[m
+[32m+[m[32m        return True[m
+[32m+[m
+[32m+[m[32m    except ClientError as error:[m
+[32m+[m[32m        print(f"R2 connection failed: {error}")[m
+[32m+[m[32m        return False[m
+[32m+[m
+[32m+[m[32m    except Exception as error:[m
+[32m+[m[32m        print(f"Unexpected R2 error: {error}")[m
+[32m+[m[32m        return False[m
+\ No newline at end of file[m
+[1mdiff --git a/requirements.txt b/requirements.txt[m
+[1mnew file mode 100644[m
+[1mindex 0000000..196751b[m
+[1m--- /dev/null[m
+[1m+++ b/requirements.txt[m
+[36m@@ -0,0 +1,17 @@[m
+[32m+[m[32mfastapi[m
+[32m+[m[32muvicorn[standard][m
+[32m+[m[32mpython-multipart[m
+[32m+[m[32mpydantic[m
+[32m+[m[32mpydantic-settings[m
+[32m+[m[32mpymongo[m
+[32m+[m[32mpython-dotenv[m
+[32m+[m
+[32m+[m[32mgoogle-genai[m
+[32m+[m
+[32m+[m[32mboto3[m
+[32m+[m
+[32m+[m[32mpymupdf[m
+[32m+[m[32mpython-docx[m
+[32m+[m[32mopenpyxl[m
+[32m+[m[32mpandas[m
+[32m+[m[32mpillow[m
+\ No newline at end of file[m

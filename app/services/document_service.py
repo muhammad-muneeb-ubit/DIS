@@ -2,6 +2,7 @@ from pathlib import Path
 from app.database import insert_document_record
 from app.services.storage_service import upload_file, delete_file
 import logging
+from app.config import settings
 logger = logging.getLogger(__name__)
 
 def upload_document( file_obj, original_filename: str, content_type: str, file_size: int) -> dict:
@@ -12,6 +13,7 @@ def upload_document( file_obj, original_filename: str, content_type: str, file_s
         original_filename=original_filename,
         content_type=content_type
     )
+    file_url = (f"{settings.r2_public_base_url.rstrip('/')}/{object_key}")
 
     # 2. Prepare MongoDB metadata
     document_data = {
@@ -19,8 +21,9 @@ def upload_document( file_obj, original_filename: str, content_type: str, file_s
         "fileType": Path(original_filename).suffix.lstrip(".").lower(),
         "mimeType": content_type or "application/octet-stream",
         "fileSize": file_size,
+        "fileUrl": file_url,
         "fileLink": object_key,
-        "storageProvider": "cloudflare_r2",
+        # "storageProvider": "cloudflare_r2",
         "processingStatus": "uploaded"
     }
 

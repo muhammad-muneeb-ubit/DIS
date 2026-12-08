@@ -6,11 +6,22 @@ from app.services.document_service import upload_document as process_document_up
 from app.services.validation_service import (validate_file, validate_file_content, validate_mime_type)
 from pathlib import Path
 from app.services.pipeline_service import process_document
+from bson import ObjectId
+from bson.errors import InvalidId
+from app.database import documents_collection
+from fastapi.middleware.cors import CORSMiddleware
 
 logger = logging.getLogger(__name__)
 
 app = FastAPI(title=settings.app_name, debug=settings.debug)
 
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
 
 @app.get("/")
 def root():
@@ -81,3 +92,88 @@ def upload_document(background_tasks: BackgroundTasks,file: UploadFile = File(..
             status_code=500,
             detail="Document upload failed."
         ) from error
+
+
+@app.get("/documents/{document_id}")
+def get_document(document_id: str):
+    """
+    Retrieve document details, processing status,
+    and Gemini AI-generated results.
+    """
+
+    try:
+        object_id = ObjectId(document_id)
+    except InvalidId:
+        raise HTTPException(status_code=400, detail="Invalid document ID.")
+
+    document = documents_collection.find_one({"_id": object_id})
+
+    if not document:
+        raise HTTPException(
+            status_code=404,
+            detail="Document not found."
+        )
+
+    return {
+        "success": True,
+        "data": {
+            "documentId": str(document["_id"]),
+            "fileName": document.get("fileName"),
+            "fileType": document.get("fileType"),
+            "fileSize": document.get("fileSize"),
+            "documentCategory": document.get("documentCategory"),
+            "classificationConfidence": document.get("classificationConfidence"),
+            "classificationReason": document.get("classificationReason"),
+            "processingStatus": document.get("processingStatus"),
+            "errorMessage": (
+                "Document processing failed. Please try again."
+                if document.get("processingStatus") == "failed"
+                else None
+            ),
+            "aiOutput": document.get("aiOutput"),
+            "uploadedAt": document.get("uploadedAt"),
+            "processedAt": document.get("processedAt")
+        }
+    }
+
+@app.get("/documents")
+def list_documents( page: int = 1, limit: int = 20, status: str = None, category: str = None, search: str = None):
+    query = {}
+    if status:
+        query["processingStatus"] = status
+    if category:
+        query["documentCategory"] = category
+    if search:
+        query["fileName"] = {"$regex": search, "$options": "i"}
+
+    total = documents_collection.count_documents(query)
+    cursor = (
+        documents_collection.find(query)
+        .sort("uploadedAt", -1)
+        .skip((page - 1) * limit)
+        .limit(limit)
+    )
+
+    documents = []
+    for doc in cursor:
+        documents.append({
+            "documentId": str(doc["_id"]),
+            "fileName": doc.get("fileName"),
+            "fileType": doc.get("fileType"),
+            "fileUrl": doc.get("fileUrl"),
+            "fileSize": doc.get("fileSize"),
+            "documentCategory": doc.get("documentCategory"),
+            "classificationConfidence": doc.get("classificationConfidence"),
+            "processingStatus": doc.get("processingStatus"),
+            "uploadedAt": doc.get("uploadedAt"),
+            "processedAt": doc.get("processedAt")
+        })
+
+    return {
+        "success": True,
+        "total": total,
+        "page": page,
+        "limit": limit,
+        "data": documents
+    }
+    
