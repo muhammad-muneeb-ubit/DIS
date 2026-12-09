@@ -10,6 +10,7 @@ from bson import ObjectId
 from bson.errors import InvalidId
 from app.database import documents_collection
 from fastapi.middleware.cors import CORSMiddleware
+from typing import Annotated
 
 logger = logging.getLogger(__name__)
 
@@ -177,3 +178,97 @@ def list_documents( page: int = 1, limit: int = 20, status: str = None, category
         "data": documents
     }
     
+
+@app.post("/documents/upload-multiple", status_code=201)
+def upload_multiple_documents(
+    background_tasks: BackgroundTasks,
+    files: Annotated[list[UploadFile], File(description="Select multiple documents")]
+):
+    """
+    Receive multiple documents, validate each one,
+    upload them to R2, save metadata in MongoDB,
+    and schedule independent background processing.
+    """
+
+    if not files:
+        raise HTTPException(
+            status_code=400,
+            detail="No files provided."
+        )
+
+    results = []
+    failed_files = []
+
+    for file in files:
+        if not file.filename:
+            failed_files.append({
+                "fileName": None,
+                "error": "No filename provided."
+            })
+            continue
+
+        try:
+            # Determine actual file size
+            file.file.seek(0, 2)
+            file_size = file.file.tell()
+            file.file.seek(0)
+
+            extension = Path(file.filename).suffix.lower()
+
+            if file_size == 0:
+                raise ValueError("Empty files are not allowed.")
+
+            # Validate file
+            validate_file(file.filename, file_size)
+            validate_mime_type(file.content_type, extension)
+            validate_file_content(file.file, extension)
+
+            # Upload to R2 and save metadata in MongoDB
+            result = process_document_upload(
+                file_obj=file.file,
+                original_filename=file.filename,
+                content_type=file.content_type or "application/octet-stream",
+                file_size=file_size
+            )
+
+            # Schedule independent background processing
+            background_tasks.add_task(
+                process_document,
+                result["documentId"],
+                result["fileLink"]
+            )
+
+            results.append(result)
+
+        except Exception as error:
+            logger.exception(
+                "Failed to upload file: %s",
+                file.filename
+            )
+
+            failed_files.append({
+                "fileName": file.filename,
+                "error": str(error)
+            })
+
+        finally:
+            file.file.close()
+
+    if not results:
+        raise HTTPException(
+            status_code=400,
+            detail={
+                "message": "No files were uploaded successfully.",
+                "failedFiles": failed_files
+            }
+        )
+
+    return {
+        "success": True,
+        "message": "Multiple file upload completed.",
+        "totalFiles": len(files),
+        "successfulUploads": len(results),
+        "failedUploads": len(failed_files),
+        "data": results,
+        "failedFiles": failed_files
+    }

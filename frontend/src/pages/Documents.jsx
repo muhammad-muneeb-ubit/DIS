@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import { Search, Filter, UploadCloud, FileQuestion, RefreshCw, Eye, X, Server, ChevronLeft, ChevronRight,} from 'lucide-react';
+import { Search, Filter, UploadCloud, FileQuestion, RefreshCw, Eye, X, Server, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
 import StatusBadge from '../components/documents/StatusBadge';
 import CategoryBadge from '../components/documents/CategoryBadge';
 import FileTypeIcon from '../components/documents/FileTypeIcon';
@@ -38,11 +38,14 @@ export default function Documents() {
   const [selectedCategory, setSelectedCategory] = useState('all');
   const [selectedStatus, setSelectedStatus] = useState('all');
   const [loading, setLoading] = useState(true);
+  const [isPolling, setIsPolling] = useState(false);
   const [error, setError] = useState(null);
 
-  const fetchLiveDocuments = useCallback(async () => {
+  const fetchLiveDocuments = useCallback(async (isBackgroundPoll = false) => {
     if (useSampleData) return;
-    setLoading(true);
+    if (!isBackgroundPoll) {
+      setLoading(true);
+    }
     setError(null);
 
     try {
@@ -57,22 +60,46 @@ export default function Documents() {
       const docs = res?.data || [];
       setDocuments(docs);
       setTotalCount(res?.total !== undefined ? res.total : docs.length);
-
-      // If database is completely empty on first load without filters, let user know
-      if (docs.length === 0 && !searchTerm && selectedCategory === 'all' && selectedStatus === 'all') {
-        // empty database
-      }
     } catch (err) {
       console.warn('Error fetching documents from GET /documents:', err.message);
-      setError(err.message);
+      if (!isBackgroundPoll) {
+        setError(err.message);
+      }
     } finally {
-      setLoading(false);
+      if (!isBackgroundPoll) {
+        setLoading(false);
+      }
     }
   }, [useSampleData, page, limit, selectedStatus, selectedCategory, searchTerm]);
 
+  // Initial and dependency-triggered fetch
   useEffect(() => {
-    fetchLiveDocuments();
+    fetchLiveDocuments(false);
   }, [fetchLiveDocuments]);
+
+  // Determine if there are documents currently in progress ('uploaded' or 'processing')
+  const hasActiveProcessing =
+    !useSampleData &&
+    documents.some(
+      (doc) => doc.processingStatus === 'uploaded' || doc.processingStatus === 'processing'
+    );
+
+  // Background auto-polling effect: polls GET /documents every 3s while documents are processing
+  useEffect(() => {
+    if (!hasActiveProcessing) {
+      setIsPolling(false);
+      return;
+    }
+
+    setIsPolling(true);
+    const pollInterval = setInterval(() => {
+      fetchLiveDocuments(true);
+    }, 3000);
+
+    return () => {
+      clearInterval(pollInterval);
+    };
+  }, [hasActiveProcessing, fetchLiveDocuments]);
 
   // Handle sample data filtering if in preview mode
   const activeDocs = useSampleData
@@ -174,13 +201,23 @@ export default function Documents() {
               variant="outline"
               icon={RefreshCw}
               loading={loading}
-              onClick={fetchLiveDocuments}
+              onClick={() => fetchLiveDocuments(false)}
               title="Reload from backend"
             >
               Refresh
             </Button>
           </div>
         </div>
+
+        {/* Live sync banner when background polling is active */}
+        {isPolling && (
+          <div className="flex items-center gap-2 py-1.5 px-3 bg-indigo-50/60 border border-indigo-100 rounded-lg text-xs text-indigo-700 animate-fadeIn">
+            <Loader2 className="w-3.5 h-3.5 animate-spin text-indigo-600 shrink-0" />
+            <span className="font-medium">
+              Synchronizing processing status with backend in real time...
+            </span>
+          </div>
+        )}
 
         {/* Search & Filter Controls */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 pt-2">

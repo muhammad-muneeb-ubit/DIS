@@ -6,10 +6,10 @@ import logging
 
 logger = logging.getLogger(__name__)
 
-client = genai.Client(api_key="")
+client = genai.Client(api_key= settings.gemini_api_key)
 
 
-def classify_document(document_text: str, image_bytes: bytes | None = None, mime_type: str | None = None) -> dict:
+def classify_document(document_text: str= "", image_bytes: bytes | None = None, mime_type: str | None = None) -> dict:
 
     # if not document_text.strip():
     #     raise ValueError("Document contains no extractable text.")
@@ -127,7 +127,7 @@ def classify_document(document_text: str, image_bytes: bytes | None = None, mime
         contents.append(image_part)
 
     response = client.models.generate_content(
-        model=settings.gemini_model,
+        model="gemini-3.5-flash-lite",
         contents=contents,
         config=types.GenerateContentConfig(
             response_mime_type="application/json"

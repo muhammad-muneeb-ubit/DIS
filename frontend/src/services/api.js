@@ -84,6 +84,37 @@ export async function uploadDocument(file, onUploadProgress) {
   return response.data;
 }
 
+
+export async function uploadMultipleDocuments(files, onUploadProgress) {
+  const formData = new FormData();
+
+  // Append every file using the same field name
+  files.forEach((file) => {
+    formData.append('files', file);
+  });
+
+  const response = await apiClient.post(
+    '/documents/upload-multiple',
+    formData,
+    {
+      // Let Axios/browser set the multipart boundary automatically
+      onUploadProgress: (progressEvent) => {
+        if (onUploadProgress && progressEvent.total) {
+          const percentCompleted = Math.round(
+            (progressEvent.loaded * 100) / progressEvent.total
+          );
+
+          onUploadProgress(percentCompleted);
+        }
+      },
+    }
+  );
+
+  return response.data;
+}
+
+
+
 /**
  * Retrieve document details, processing status, and AI results
  * Endpoint: GET /documents/{document_id}

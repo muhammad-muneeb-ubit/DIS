@@ -98,6 +98,16 @@ def download_file(object_key: str, destination_path: str) -> str:
     print(f"Downloaded {object_key} to {destination_path}")
     return destination_path
 
+def download_file_bytes(object_key: str) -> bytes:
+    """
+    Download a document from R2 and return its bytes.
+    """
+    response = r2_client.get_object(
+        Bucket=settings.r2_bucket_name,
+        Key=object_key
+    )
+
+    return response["Body"].read()
 
 def delete_file(object_key: str) -> bool:
     """
