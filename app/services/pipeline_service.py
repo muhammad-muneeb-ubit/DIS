@@ -31,15 +31,12 @@ def process_document(document_id: str, object_key: str) -> dict:
         mime_type = document.get("mimeType")
         
         if file_type in {"jpg", "jpeg", "png"}:
-            # Download image bytes from R2
             image_bytes = download_file_bytes(object_key)
-            # Pass image bytes and MIME type to Gemini
             classification = classify_document(
                 image_bytes=image_bytes,
                 mime_type=mime_type
             )
         else:
-            # 2. Extract text from R2 document
             extracted_text = extract_document_from_storage(object_key)
 
             if not extracted_text.strip():
@@ -47,13 +44,13 @@ def process_document(document_id: str, object_key: str) -> dict:
             
             print("llm call started")
             startTime = datetime.datetime.now().timestamp()
-            # 3. Classify using Gemini
+            
             classification = classify_document(extracted_text)
             endTime = datetime.datetime.now().timestamp()
             print("llm call ended in seconds: ", endTime - startTime)
     
 
-        # 4. Save classification in MongoDB
+        
         saved = update_document_classification(
             document_id=document_id,
             classification=classification

@@ -1,10 +1,8 @@
 from datetime import datetime, timezone
 from pathlib import Path
 from uuid import uuid4
-
 import boto3
 from botocore.exceptions import ClientError
-
 from app.config import settings
 
 

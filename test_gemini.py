@@ -5,7 +5,7 @@ from app.config import settings
 def test_gemini_connection():
     try:
         client = genai.Client(
-            api_key=''
+            api_key= settings.gemini_api_key
         )
 
         response = client.models.generate_content(

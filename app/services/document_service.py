@@ -7,7 +7,6 @@ logger = logging.getLogger(__name__)
 
 def upload_document( file_obj, original_filename: str, content_type: str, file_size: int) -> dict:
 
-    # 1. Upload to R2
     object_key = upload_file(
         file_obj=file_obj,
         original_filename=original_filename,
@@ -15,7 +14,7 @@ def upload_document( file_obj, original_filename: str, content_type: str, file_s
     )
     file_url = (f"{settings.r2_public_base_url.rstrip('/')}/{object_key}")
 
-    # 2. Prepare MongoDB metadata
+
     document_data = {
         "fileName": original_filename,
         "fileType": Path(original_filename).suffix.lstrip(".").lower(),
@@ -27,7 +26,7 @@ def upload_document( file_obj, original_filename: str, content_type: str, file_s
         "processingStatus": "uploaded"
     }
 
-    # 3. Save metadata in MongoDB
+
     try:
         document_id = insert_document_record(document_data)
 
