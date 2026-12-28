@@ -6,6 +6,8 @@ from app.services.document_service import upload_document as process_document_up
 from app.services.validation_service import (validate_file, validate_file_content, validate_mime_type)
 from pathlib import Path
 from app.services.pipeline_service import process_document
+from app.services.similarity_service import ( build_document_text_for_embedding, generate_embedding, compute_bytes_hash)
+from app.services.storage_service import download_file_bytes
 from bson import ObjectId
 from bson.errors import InvalidId
 from app.database import documents_collection
@@ -23,6 +25,52 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.post("/documents/backfill-vectors")
+def backfill_vectors():
+    """
+    Utility endpoint to backfill embeddings & fileHash for older documents
+    stored in MongoDB so they can be matched via cosine similarity.
+    """
+    docs = list(documents_collection.find({"processingStatus": "completed"}))
+    updated_count = 0
+
+    for doc in docs:
+        doc_id = doc["_id"]
+        needs_update = False
+        update_fields = {}
+
+        # 1. Backfill fileHash if missing
+        if not doc.get("fileHash") and doc.get("fileLink"):
+            try:
+                raw_bytes = download_file_bytes(doc["fileLink"])
+                if raw_bytes:
+                    update_fields["fileHash"] = compute_bytes_hash(raw_bytes)
+                    needs_update = True
+            except Exception as e:
+                logger.warning(f"Could not download file for hash backfill {doc_id}: {e}")
+
+        # 2. Backfill vector embedding if missing
+        if not doc.get("embedding"):
+            ai_output = doc.get("aiOutput") or {}
+            text = build_document_text_for_embedding(ai_output)
+            if text:
+                emb = generate_embedding(text)
+                if emb:
+                    update_fields["embedding"] = emb
+                    needs_update = True
+
+        if needs_update:
+            documents_collection.update_one({"_id": doc_id}, {"$set": update_fields})
+            updated_count += 1
+
+    return {
+        "success": True,
+        "message": f"Backfilled vectors and hashes for {updated_count} documents.",
+        "totalInspected": len(docs),
+        "totalUpdated": updated_count
+    }
+
 
 @app.get("/")
 def root():
@@ -132,6 +180,7 @@ def get_document(document_id: str):
                 else None
             ),
             "aiOutput": document.get("aiOutput"),
+            "similarityAnalysis": document.get("similarityAnalysis"),
             "uploadedAt": document.get("uploadedAt"),
             "processedAt": document.get("processedAt")
         }
@@ -166,6 +215,12 @@ def list_documents( page: int = 1, limit: int = 20, status: str = None, category
             "documentCategory": doc.get("documentCategory"),
             "classificationConfidence": doc.get("classificationConfidence"),
             "processingStatus": doc.get("processingStatus"),
+            "similarityStatus": (doc.get("similarityAnalysis") or {}).get("status"),
+            "highestSimilarityScore": (
+                ((doc.get("similarityAnalysis") or {}).get("similarDocuments") or [{}])[0].get("similarityScore")
+                if (doc.get("similarityAnalysis") or {}).get("similarDocuments")
+                else None
+            ),
             "uploadedAt": doc.get("uploadedAt"),
             "processedAt": doc.get("processedAt")
         })

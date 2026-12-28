@@ -15,7 +15,8 @@ class Settings(BaseSettings):
     r2_endpoint_url: str
     r2_public_base_url: str
     gemini_api_key: str
-    gemini_model: str = "gemini-3.6-flash-lite"
+    gemini_model: str = "gemini-2.5-flash-lite"
+    gemini_embedding_model: str = "gemini-embedding-001"
 
     model_config = SettingsConfigDict(
         env_file=".env",

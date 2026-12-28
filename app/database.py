@@ -90,3 +90,65 @@ def update_document_classification(
     )
 
     return result.matched_count > 0
+
+
+def find_document_by_hash(file_hash: str, exclude_id: str = None) -> dict | None:
+    """Finds an existing completed document with the identical file hash."""
+    query = {
+        "fileHash": file_hash,
+        "processingStatus": "completed"
+    }
+    if exclude_id:
+        query["_id"] = {"$ne": ObjectId(exclude_id)}
+    return documents_collection.find_one(query)
+
+
+def get_category_documents_for_similarity( category: str, exclude_id: str = None, limit: int = 50) -> list:
+    """Fetches completed documents in the same category that can be compared."""
+    query = {
+        "documentCategory": category,
+        "processingStatus": "completed"
+    }
+    if exclude_id:
+        query["_id"] = {"$ne": ObjectId(exclude_id)}
+
+    cursor = documents_collection.find(
+        query,
+        {
+            "_id": 1,
+            "fileName": 1,
+            "documentCategory": 1,
+            "uploadedAt": 1,
+            "aiOutput": 1,
+            "embedding": 1,
+            "fileHash": 1
+        }
+    ).sort("uploadedAt", -1).limit(limit)
+
+    return list(cursor)
+
+
+def update_document_similarity_and_embedding(
+    document_id: str,
+    file_hash: str | None = None,
+    embedding: list | None = None,
+    similarity_analysis: dict | None = None
+) -> bool:
+    """Saves file hash, vector embedding, and similarity analysis results."""
+    update_fields = {}
+    if file_hash:
+        update_fields["fileHash"] = file_hash
+    if embedding is not None:
+        update_fields["embedding"] = embedding
+    if similarity_analysis is not None:
+        update_fields["similarityAnalysis"] = similarity_analysis
+
+    if not update_fields:
+        return True
+
+    result = documents_collection.update_one(
+        {"_id": ObjectId(document_id)},
+        {"$set": update_fields}
+    )
+    return result.matched_count > 0
+

@@ -4,6 +4,7 @@ import { Search, Filter, UploadCloud, FileQuestion, RefreshCw, Eye, X, Server, C
 import StatusBadge from '../components/documents/StatusBadge';
 import CategoryBadge from '../components/documents/CategoryBadge';
 import FileTypeIcon from '../components/documents/FileTypeIcon';
+import SimilarityBadge from '../components/documents/SimilarityBadge';
 import EmptyState from '../components/common/EmptyState';
 import Button from '../components/common/Button';
 import { getDocuments } from '../services/api';
@@ -364,9 +365,17 @@ export default function Documents() {
                         {formatDate(doc.uploadedAt)}
                       </td>
 
-                      {/* Status */}
+                      {/* Status & Similarity */}
                       <td className="py-3.5 px-4 whitespace-nowrap">
-                        <StatusBadge status={doc.processingStatus} />
+                        <div className="flex flex-col gap-1 items-start">
+                          <StatusBadge status={doc.processingStatus} />
+                          {doc.similarityStatus && (
+                            <SimilarityBadge
+                              status={doc.similarityStatus}
+                              score={doc.highestSimilarityScore}
+                            />
+                          )}
+                        </div>
                       </td>
 
                       {/* Action */}

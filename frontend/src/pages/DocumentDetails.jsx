@@ -19,6 +19,7 @@ import FileTypeIcon from '../components/documents/FileTypeIcon';
 import ProcessingStatusCard from '../components/documents/ProcessingStatusCard';
 import StructuredDataViewer from '../components/documents/StructuredDataViewer';
 import MarkdownViewer from '../components/documents/MarkdownViewer';
+import SimilarityReportCard from '../components/documents/SimilarityReportCard';
 import Button from '../components/common/Button';
 import Card from '../components/common/Card';
 import { useDocumentPolling } from '../hooks/useDocumentPolling';
@@ -234,6 +235,11 @@ export default function DocumentDetails() {
       {/* Completed Results Display */}
       {isCompleted && (
         <div className="space-y-6">
+          {/* Similarity & Novelty Analysis Report Card */}
+          {doc.similarityAnalysis && (
+            <SimilarityReportCard similarityAnalysis={doc.similarityAnalysis} />
+          )}
+
           {/* AI-Generated Summary Highlight Card */}
           {aiOutput?.summary && (
             <div className="bg-gradient-to-r from-indigo-50/80 via-white to-slate-50/80 rounded-xl border border-indigo-100 p-5 md:p-6 shadow-xs">
